@@ -1,0 +1,576 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Comparador de Etiquetas</title>
+  <!-- Biblioteca OCR Tesseract.js v5 -->
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-dark: #1d4ed8;
+      --bg: #f8fafc;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --success: #16a34a;
+      --danger: #dc2626;
+      --border: #e2e8f0;
+    }
+
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 40px; }
+
+    header {
+      background: var(--primary);
+      color: white;
+      padding: 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+    }
+    header h1 { margin: 0; font-size: 1.1rem; }
+
+    .container { max-width: 600px; margin: 0 auto; padding: 16px; }
+    .card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 16px;
+      border: 1px solid var(--border);
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+
+    h2, h3 { margin-top: 0; }
+    input {
+      width: 100%;
+      padding: 12px;
+      margin: 8px 0 14px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 1rem;
+    }
+
+    button {
+      width: 100%;
+      padding: 12px;
+      border: none;
+      border-radius: 8px;
+      background: var(--primary);
+      color: white;
+      font-size: 1rem;
+      font-weight: 600;
+      cursor: pointer;
+      transition: 0.2s;
+    }
+    button:active { transform: scale(0.98); }
+    button:disabled { background: var(--muted); cursor: not-allowed; }
+    button.secondary { background: #e2e8f0; color: var(--text); margin-top: 8px; }
+    button.danger { background: var(--danger); width: auto; padding: 6px 12px; font-size: 0.85rem; }
+    button.small { width: auto; padding: 8px 12px; font-size: 0.85rem; }
+
+    .hidden { display: none !important; }
+
+    /* Câmera e Capturas */
+    .camera-box {
+      position: relative;
+      width: 100%;
+      background: #000;
+      border-radius: 10px;
+      overflow: hidden;
+      aspect-ratio: 4/3;
+      margin-bottom: 12px;
+    }
+    video { width: 100%; height: 100%; object-fit: cover; }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+    .preview-slot {
+      border: 2px dashed var(--border);
+      border-radius: 8px;
+      padding: 8px;
+      text-align: center;
+      background: #f1f5f9;
+    }
+    .preview-slot img {
+      width: 100%;
+      height: 110px;
+      object-fit: cover;
+      border-radius: 6px;
+      display: block;
+      margin-bottom: 6px;
+    }
+    .preview-slot span { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
+
+    /* Resultados */
+    .badge {
+      display: inline-block;
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-weight: bold;
+      font-size: 0.9rem;
+      margin-bottom: 10px;
+    }
+    .badge.match { background: #dcfce7; color: var(--success); }
+    .badge.diff { background: #fee2e2; color: var(--danger); }
+
+    .text-compare {
+      background: #f8fafc;
+      border: 1px solid var(--border);
+      padding: 10px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      white-space: pre-wrap;
+      margin-top: 6px;
+    }
+
+    /* Tabs */
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+    .tab-btn { background: #e2e8f0; color: var(--text); }
+    .tab-btn.active { background: var(--primary); color: white; }
+
+    /* Histórico */
+    .history-item {
+      border-bottom: 1px solid var(--border);
+      padding: 12px 0;
+    }
+    .history-item:last-child { border-bottom: none; }
+    .history-thumbs { display: flex; gap: 8px; margin: 8px 0; }
+    .history-thumbs img { width: 60px; height: 60px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); }
+    .loader { text-align: center; font-weight: bold; color: var(--primary); padding: 12px; }
+  </style>
+</head>
+<body>
+
+  <header>
+    <h1>🏷️ Validador de Etiquetas</h1>
+    <button id="btnLogout" class="danger hidden" onclick="logout()">Sair</button>
+  </header>
+
+  <div class="container">
+
+    <!-- TELA DE LOGIN / CADASTRO -->
+    <section id="authSection" class="card">
+      <h2 id="authTitle">Entrar no Sistema</h2>
+      <label>Usuário</label>
+      <input type="text" id="username" placeholder="Digite seu usuário" autocomplete="username" />
+      <label>Senha</label>
+      <input type="password" id="password" placeholder="Digite sua senha" autocomplete="current-password" />
+      <button id="btnAuthAction" onclick="handleAuth()">Entrar</button>
+      <button class="secondary" id="btnToggleAuth" onclick="toggleAuthMode()">Não tem conta? Cadastre-se</button>
+      <p id="authMsg" style="color: var(--danger); font-size: 0.9rem; margin-top: 10px;"></p>
+    </section>
+
+    <!-- APLICATIVO PRINCIPAL -->
+    <section id="appSection" class="hidden">
+      <div class="tabs">
+        <button class="tab-btn active" id="tabScan" onclick="switchTab('scan')">📷 Nova Comparação</button>
+        <button class="tab-btn" id="tabHistory" onclick="switchTab('history')">🗂️ Histórico</button>
+      </div>
+
+      <!-- ABA: CÂMERA E COMPARAÇÃO -->
+      <div id="viewScan">
+        <div class="card">
+          <h3>1. Capturar Etiquetas</h3>
+          <div class="camera-box">
+            <video id="video" autoplay playsinline></video>
+          </div>
+          <canvas id="canvas" class="hidden"></canvas>
+
+          <div class="grid-2">
+            <button onclick="capturePhoto(1)">📸 Foto Etiqueta 1 (Padrão)</button>
+            <button onclick="capturePhoto(2)">📸 Foto Etiqueta 2 (Atual)</button>
+          </div>
+
+          <div class="grid-2">
+            <div class="preview-slot">
+              <img id="img1" src="" alt="" class="hidden" />
+              <span id="lbl1">Etiqueta 1 vazia</span>
+            </div>
+            <div class="preview-slot">
+              <img id="img2" src="" alt="" class="hidden" />
+              <span id="lbl2">Etiqueta 2 vazia</span>
+            </div>
+          </div>
+
+          <button id="btnCompare" onclick="compareLabels()" disabled>🔍 Comparar Descrições</button>
+          <button class="secondary" onclick="resetCapture()">Limpar Fotos</button>
+        </div>
+
+        <div id="loadingBox" class="card loader hidden">
+          ⏳ Lendo texto das etiquetas com OCR... Aguarde.
+        </div>
+
+        <!-- RESULTADO DA COMPARAÇÃO -->
+        <div id="resultCard" class="card hidden">
+          <h3>Resultado da Análise</h3>
+          <div id="similarityBadge" class="badge"></div>
+          <p id="resultSummary" style="font-size: 0.95rem;"></p>
+
+          <div>
+            <strong>Texto Etiqueta 1 (Padrão):</strong>
+            <div id="outText1" class="text-compare"></div>
+          </div>
+          <div style="margin-top: 10px;">
+            <strong>Texto Etiqueta 2 (Atual):</strong>
+            <div id="outText2" class="text-compare"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ABA: HISTÓRICO -->
+      <div id="viewHistory" class="hidden">
+        <div class="card">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <h3>Histórico de Comparações</h3>
+            <button class="danger" onclick="clearUserHistory()">Limpar Tudo</button>
+          </div>
+          <div id="historyList"></div>
+        </div>
+      </div>
+    </section>
+
+  </div>
+
+  <script>
+    // ==========================================
+    // 1. BANCO DE DADOS LOCAL (IndexedDB)
+    // ==========================================
+    const DB_NAME = 'EtiquetasDB';
+    const DB_VERSION = 1;
+    let db;
+
+    function initDB() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open(DB_NAME, DB_VERSION);
+        request.onupgradeneeded = (e) => {
+          const database = e.target.result;
+          if (!database.objectStoreNames.contains('users')) {
+            database.createObjectStore('users', { keyPath: 'username' });
+          }
+          if (!database.objectStoreNames.contains('history')) {
+            const store = database.createObjectStore('history', { keyPath: 'id', autoIncrement: true });
+            store.createIndex('username', 'username', { unique: false });
+          }
+        };
+        request.onsuccess = (e) => { db = e.target.result; resolve(db); };
+        request.onerror = (e) => reject(e.target.error);
+      });
+    }
+
+    // ==========================================
+    // 2. AUTENTICAÇÃO E CRIPTOGRAFIA DE SENHA
+    // ==========================================
+    let isRegisterMode = false;
+    let currentUser = null;
+
+    async function hashPassword(password) {
+      const encoder = new TextEncoder();
+      const data = encoder.encode(password);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+      return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    function toggleAuthMode() {
+      isRegisterMode = !isRegisterMode;
+      document.getElementById('authTitle').innerText = isRegisterMode ? 'Criar Nova Conta' : 'Entrar no Sistema';
+      document.getElementById('btnAuthAction').innerText = isRegisterMode ? 'Cadastrar' : 'Entrar';
+      document.getElementById('btnToggleAuth').innerText = isRegisterMode ? 'Já tem conta? Faça login' : 'Não tem conta? Cadastre-se';
+      document.getElementById('authMsg').innerText = '';
+    }
+
+    async function handleAuth() {
+      const username = document.getElementById('username').value.trim().toLowerCase();
+      const password = document.getElementById('password').value;
+      const msg = document.getElementById('authMsg');
+
+      if (!username || !password) {
+        msg.innerText = 'Preencha usuário e senha.';
+        return;
+      }
+
+      const passwordHash = await hashPassword(password);
+      const tx = db.transaction('users', 'readwrite');
+      const store = tx.objectStore('users');
+
+      const getReq = store.get(username);
+      getReq.onsuccess = () => {
+        const existingUser = getReq.result;
+
+        if (isRegisterMode) {
+          if (existingUser) {
+            msg.innerText = 'Este usuário já existe.';
+          } else {
+            store.add({ username, passwordHash, createdAt: new Date().toISOString() });
+            loginSuccess(username);
+          }
+        } else {
+          if (!existingUser || existingUser.passwordHash !== passwordHash) {
+            msg.innerText = 'Usuário ou senha incorretos.';
+          } else {
+            loginSuccess(username);
+          }
+        }
+      };
+    }
+
+    function loginSuccess(username) {
+      currentUser = username;
+      sessionStorage.setItem('loggedUser', username);
+      document.getElementById('authSection').classList.add('hidden');
+      document.getElementById('appSection').classList.remove('hidden');
+      document.getElementById('btnLogout').classList.remove('hidden');
+      startCamera();
+    }
+
+    function logout() {
+      currentUser = null;
+      sessionStorage.removeItem('loggedUser');
+      stopCamera();
+      document.getElementById('appSection').classList.add('hidden');
+      document.getElementById('btnLogout').classList.add('hidden');
+      document.getElementById('authSection').classList.remove('hidden');
+      document.getElementById('password').value = '';
+    }
+
+    // ==========================================
+    // 3. CÂMERA DO CELULAR
+    // ==========================================
+    let stream = null;
+    let photo1Data = null;
+    let photo2Data = null;
+
+    async function startCamera() {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 960 } },
+          audio: false
+        });
+        document.getElementById('video').srcObject = stream;
+      } catch (err) {
+        alert('Erro ao acessar a câmera. Verifique se está usando HTTPS ou localhost e concedeu permissão.');
+      }
+    }
+
+    function stopCamera() {
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+      }
+    }
+
+    function capturePhoto(slot) {
+      const video = document.getElementById('video');
+      const canvas = document.getElementById('canvas');
+      if (!video.videoWidth) return;
+
+      canvas.width = video.videoWidth;
+      canvas.height = video.videoHeight;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+      // Comprime em JPEG (qualidade 0.8) para economizar espaço no IndexedDB
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+
+      if (slot === 1) {
+        photo1Data = dataUrl;
+        const img = document.getElementById('img1');
+        img.src = dataUrl;
+        img.classList.remove('hidden');
+        document.getElementById('lbl1').innerText = 'Etiqueta 1 OK';
+      } else {
+        photo2Data = dataUrl;
+        const img = document.getElementById('img2');
+        img.src = dataUrl;
+        img.classList.remove('hidden');
+        document.getElementById('lbl2').innerText = 'Etiqueta 2 OK';
+      }
+
+      document.getElementById('btnCompare').disabled = !(photo1Data && photo2Data);
+    }
+
+    function resetCapture() {
+      photo1Data = null;
+      photo2Data = null;
+      document.getElementById('img1').classList.add('hidden');
+      document.getElementById('img2').classList.add('hidden');
+      document.getElementById('lbl1').innerText = 'Etiqueta 1 vazia';
+      document.getElementById('lbl2').innerText = 'Etiqueta 2 vazia';
+      document.getElementById('btnCompare').disabled = true;
+      document.getElementById('resultCard').classList.add('hidden');
+    }
+
+    // ==========================================
+    // 4. OCR E COMPARAÇÃO DE TEXTO
+    // ==========================================
+    function normalizeText(str) {
+      return str
+        .toLowerCase()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '') // Remove acentos
+        .replace(/[^a-z0-9\s]/g, ' ') // Remove pontuação
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    // Distância de Levenshtein para calcular % de similaridade
+    function calculateSimilarity(s1, s2) {
+      const a = normalizeText(s1);
+      const b = normalizeText(s2);
+      if (!a.length && !b.length) return 100;
+      if (!a.length || !b.length) return 0;
+
+      const matrix = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+      for (let j = 0; j <= b.length; j++) matrix[0][j] = j;
+
+      for (let i = 1; i <= a.length; i++) {
+        for (let j = 1; j <= b.length; j++) {
+          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+          matrix[i][j] = Math.min(
+            matrix[i - 1][j] + 1,
+            matrix[i][j - 1] + 1,
+            matrix[i - 1][j - 1] + cost
+          );
+        }
+      }
+      const distance = matrix[a.length][b.length];
+      const maxLen = Math.max(a.length, b.length);
+      return Math.round(((maxLen - distance) / maxLen) * 100);
+    }
+
+    async function compareLabels() {
+      document.getElementById('loadingBox').classList.remove('hidden');
+      document.getElementById('resultCard').classList.add('hidden');
+      document.getElementById('btnCompare').disabled = true;
+
+      try {
+        // Executa OCR em português nas duas imagens
+        const [res1, res2] = await Promise.all([
+          Tesseract.recognize(photo1Data, 'por'),
+          Tesseract.recognize(photo2Data, 'por')
+        ]);
+
+        const text1 = res1.data.text.trim() || '(Nenhum texto detectado)';
+        const text2 = res2.data.text.trim() || '(Nenhum texto detectado)';
+        const similarity = calculateSimilarity(text1, text2);
+
+        // Exibe resultado na tela
+        const badge = document.getElementById('similarityBadge');
+        const summary = document.getElementById('resultSummary');
+
+        if (similarity >= 85) {
+          badge.className = 'badge match';
+          badge.innerText = `✅ Compatível (${similarity}% de similaridade)`;
+          summary.innerText = 'As descrições das etiquetas correspondem (pequenas variações de leitura OCR são normais).';
+        } else {
+          badge.className = 'badge diff';
+          badge.innerText = `⚠️ Divergente (${similarity}% de similaridade)`;
+          summary.innerText = 'Foram encontradas diferenças significativas entre as duas etiquetas.';
+        }
+
+        document.getElementById('outText1').innerText = text1;
+        document.getElementById('outText2').innerText = text2;
+        document.getElementById('resultCard').classList.remove('hidden');
+
+        // Salva no IndexedDB
+        saveToHistory({
+          username: currentUser,
+          date: new Date().toLocaleString('pt-BR'),
+          similarity,
+          text1,
+          text2,
+          photo1: photo1Data,
+          photo2: photo2Data
+        });
+
+      } catch (err) {
+        alert('Erro ao processar OCR: ' + err.message);
+      } finally {
+        document.getElementById('loadingBox').classList.add('hidden');
+        document.getElementById('btnCompare').disabled = false;
+      }
+    }
+
+    // ==========================================
+    // 5. GERENCIAMENTO DE HISTÓRICO
+    // ==========================================
+    function saveToHistory(record) {
+      const tx = db.transaction('history', 'readwrite');
+      tx.objectStore('history').add(record);
+    }
+
+    function switchTab(tab) {
+      document.getElementById('tabScan').classList.toggle('active', tab === 'scan');
+      document.getElementById('tabHistory').classList.toggle('active', tab === 'history');
+      document.getElementById('viewScan').classList.toggle('hidden', tab !== 'scan');
+      document.getElementById('viewHistory').classList.toggle('hidden', tab !== 'history');
+
+      if (tab === 'history') loadHistory();
+    }
+
+    function loadHistory() {
+      const listEl = document.getElementById('historyList');
+      listEl.innerHTML = '<p>Carregando...</p>';
+
+      const tx = db.transaction('history', 'readonly');
+      const index = tx.objectStore('history').index('username');
+      const req = index.getAll(currentUser);
+
+      req.onsuccess = () => {
+        const items = req.result.reverse(); // Mais recentes primeiro
+        if (!items.length) {
+          listEl.innerHTML = '<p style="color:var(--muted)">Nenhuma comparação salva ainda.</p>';
+          return;
+        }
+
+        listEl.innerHTML = items.map(item => `
+          <div class="history-item">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <small style="color:var(--muted)">${item.date}</small>
+              <span class="badge ${item.similarity >= 85 ? 'match' : 'diff'}" style="margin:0; padding:3px 8px; font-size:0.75rem;">
+                ${item.similarity}% similar
+              </span>
+            </div>
+            <div class="history-thumbs">
+              <img src="${item.photo1}" alt="Etiqueta 1" />
+              <img src="${item.photo2}" alt="Etiqueta 2" />
+            </div>
+            <details>
+              <summary style="font-size:0.85rem; cursor:pointer; color:var(--primary);">Ver textos extraídos</summary>
+              <div class="text-compare"><strong>Etiqueta 1:</strong>\n${item.text1}</div>
+              <div class="text-compare"><strong>Etiqueta 2:</strong>\n${item.text2}</div>
+            </details>
+          </div>
+        `).join('');
+      };
+    }
+
+    function clearUserHistory() {
+      if (!confirm('Deseja apagar todo o seu histórico?')) return;
+      const tx = db.transaction('history', 'readwrite');
+      const store = tx.objectStore('history');
+      const index = store.index('username');
+      const req = index.openCursor(IDBKeyRange.only(currentUser));
+
+      req.onsuccess = (e) => {
+        const cursor = e.target.result;
+        if (cursor) {
+          store.delete(cursor.primaryKey);
+          cursor.continue();
+        } else {
+          loadHistory();
+        }
+      };
+    }
+
+    // Inicialização
+    window.onload = async () => {
+      await initDB();
+      const savedUser = sessionStorage.getItem('loggedUser');
+      if (savedUser) loginSuccess(savedUser);
+    };
+  </script>
+</body>
+</html>
