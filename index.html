@@ -61,12 +61,12 @@
       transition: 0.2s;
     }
     button:active { transform: scale(0.98); }
-    button:disabled { background: var(--muted); cursor: not-allowed; }
+    button:disabled { background: var(--muted); cursor: not-allowed; opacity: 0.65; }
     button.secondary { background: #e2e8f0; color: var(--text); margin-top: 8px; }
     button.outline { background: transparent; border: 1px solid var(--primary); color: var(--primary); padding: 8px 10px; font-size: 0.85rem; }
     button.danger { background: var(--danger); width: auto; padding: 6px 12px; font-size: 0.85rem; }
     button.success { background: var(--success); width: auto; padding: 6px 12px; font-size: 0.85rem; }
-    button.small { width: auto; padding: 6px 12px; font-size: 0.8rem; }
+    button.small { width: auto; padding: 6px 10px; font-size: 0.8rem; }
 
     .hidden { display: none !important; }
 
@@ -75,10 +75,12 @@
       display: flex;
       justify-content: space-between;
       align-items: center;
+      flex-wrap: wrap;
       margin-bottom: 10px;
       gap: 8px;
     }
     .camera-header h3 { margin: 0; }
+    .camera-controls { display: flex; gap: 6px; }
     .camera-status {
       font-size: 0.78rem;
       color: var(--muted);
@@ -98,6 +100,14 @@
       justify-content: center;
     }
     video { width: 100%; height: 100%; object-fit: cover; }
+    .camera-off-placeholder {
+      position: absolute;
+      color: #94a3b8;
+      font-size: 0.9rem;
+      font-weight: 600;
+      text-align: center;
+      padding: 16px;
+    }
 
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
     .preview-slot {
@@ -245,12 +255,16 @@
         <div class="card">
           <div class="camera-header">
             <h3>1. Capturar Etiquetas</h3>
-            <button id="btnSwitchCam" class="outline small" onclick="switchCamera()">🔄 Trocar Câmera</button>
+            <div class="camera-controls">
+              <button id="btnToggleCam" class="danger small" onclick="toggleCameraPower()">⏹️ Desligar</button>
+              <button id="btnSwitchCam" class="outline small" onclick="switchCamera()">🔄 Trocar Lente</button>
+            </div>
           </div>
           <span id="cameraInfo" class="camera-status">Iniciando câmera...</span>
 
           <div class="camera-box">
             <video id="video" autoplay playsinline muted></video>
+            <div id="cameraOffMsg" class="camera-off-placeholder hidden">📷 Câmera desligada<br><small>Toque em "▶️ Ligar" ou use a Galeria abaixo</small></div>
           </div>
           <canvas id="canvas" class="hidden"></canvas>
 
@@ -346,27 +360,77 @@
     }
 
     // ==========================================
-    // 2. CÂMERA (MULTI-LENTE) E GALERIA
+    // 2. CÂMERA (LIGA/DESLIGA, MULTI-LENTE) E GALERIA
     // ==========================================
     let stream = null;
+    let isCameraOn = false;
+    let userDesiredCameraOn = true;
     let videoDevices = [];
     let currentCamIndex = 0;
     let photo1Data = null;
     let photo2Data = null;
 
-    function stopCamera() {
+    function updateCameraUI(active, statusText) {
+      isCameraOn = active;
+      const btnToggle = document.getElementById('btnToggleCam');
+      const btnSwitch = document.getElementById('btnSwitchCam');
+      const btnCap1 = document.getElementById('btnCap1');
+      const btnCap2 = document.getElementById('btnCap2');
+      const offMsg = document.getElementById('cameraOffMsg');
+      const video = document.getElementById('video');
+      const infoEl = document.getElementById('cameraInfo');
+
+      if (statusText) infoEl.innerText = statusText;
+
+      if (active) {
+        btnToggle.innerText = '⏹️ Desligar';
+        btnToggle.className = 'danger small';
+        btnSwitch.disabled = (videoDevices.length <= 1);
+        btnCap1.disabled = false;
+        btnCap2.disabled = false;
+        offMsg.classList.add('hidden');
+        video.classList.remove('hidden');
+      } else {
+        btnToggle.innerText = '▶️ Ligar';
+        btnToggle.className = 'success small';
+        btnSwitch.disabled = true;
+        btnCap1.disabled = true;
+        btnCap2.disabled = true;
+        video.classList.add('hidden');
+        offMsg.classList.remove('hidden');
+      }
+    }
+
+    function stopCamera(customStatus = 'Câmera desligada.') {
       if (stream) {
         stream.getTracks().forEach(track => track.stop());
         stream = null;
+      }
+      const video = document.getElementById('video');
+      video.srcObject = null;
+      updateCameraUI(false, customStatus);
+    }
+
+    async function toggleCameraPower() {
+      if (isCameraOn) {
+        userDesiredCameraOn = false;
+        stopCamera('Câmera desligada pelo usuário.');
+      } else {
+        userDesiredCameraOn = true;
+        if (videoDevices.length > 0 && videoDevices[currentCamIndex]) {
+          await startCameraByDeviceId(videoDevices[currentCamIndex].deviceId);
+        } else {
+          await initCamerasAndStart();
+        }
       }
     }
 
     async function initCamerasAndStart() {
       const infoEl = document.getElementById('cameraInfo');
+      infoEl.innerText = 'Iniciando câmera...';
 
       if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-        infoEl.innerText = '⚠️ Câmera indisponível (use HTTPS ou envie fotos pela galeria abaixo).';
-        document.getElementById('btnSwitchCam').disabled = true;
+        updateCameraUI(false, '⚠️ Câmera indisponível (use HTTPS ou envie fotos pela galeria abaixo).');
         return;
       }
 
@@ -394,16 +458,17 @@
           currentCamIndex = videoDevices.length - 1;
           await startCameraByDeviceId(videoDevices[currentCamIndex].deviceId);
         } catch (fallbackErr) {
-          infoEl.innerText = `⚠️ Câmera bloqueada ou indisponível (${fallbackErr.name}). Use os botões da Galeria abaixo.`;
-          document.getElementById('btnSwitchCam').disabled = true;
+          updateCameraUI(false, `⚠️ Câmera bloqueada ou indisponível (${fallbackErr.name}). Use a Galeria.`);
         }
       }
     }
 
     async function startCameraByDeviceId(deviceId) {
-      stopCamera();
-      const infoEl = document.getElementById('cameraInfo');
-      infoEl.innerText = 'Alternando lente...';
+      if (stream) {
+        stream.getTracks().forEach(track => track.stop());
+        stream = null;
+      }
+      document.getElementById('cameraInfo').innerText = 'Ligando lente...';
 
       try {
         stream = await navigator.mediaDevices.getUserMedia({
@@ -413,13 +478,12 @@
         const activeTrack = stream.getVideoTracks()[0];
         attachStreamToVideo(stream, activeTrack.label);
       } catch (err) {
-        infoEl.innerText = `Erro ao abrir esta lente (${err.name}). Tente trocar novamente ou use a Galeria.`;
+        updateCameraUI(false, `Erro ao abrir esta lente (${err.name}). Tente ligar novamente ou use a Galeria.`);
       }
     }
 
     function attachStreamToVideo(mediaStream, label) {
       const video = document.getElementById('video');
-      const infoEl = document.getElementById('cameraInfo');
       video.srcObject = mediaStream;
       video.onloadedmetadata = () => {
         video.play().catch(() => {});
@@ -427,11 +491,11 @@
 
       const total = videoDevices.length || 1;
       const camName = label || `Câmera ${currentCamIndex + 1}`;
-      infoEl.innerText = `Ativa (${currentCamIndex + 1}/${total}): ${camName}`;
-      document.getElementById('btnSwitchCam').disabled = total <= 1;
+      updateCameraUI(true, `Ativa (${currentCamIndex + 1}/${total}): ${camName}`);
     }
 
     async function switchCamera() {
+      if (!isCameraOn) return;
       if (videoDevices.length <= 1) {
         const devices = await navigator.mediaDevices.enumerateDevices();
         videoDevices = devices.filter(d => d.kind === 'videoinput');
@@ -464,8 +528,8 @@
     function capturePhoto(slot) {
       const video = document.getElementById('video');
       const canvas = document.getElementById('canvas');
-      if (!video.videoWidth) {
-        alert('A câmera ainda não está ativa. Aguarde ou use o botão Galeria.');
+      if (!isCameraOn || !video.videoWidth) {
+        alert('Ligue a câmera primeiro ou use o botão Galeria.');
         return;
       }
 
@@ -635,7 +699,18 @@
       document.getElementById('viewScan').classList.toggle('hidden', tab !== 'scan');
       document.getElementById('viewHistory').classList.toggle('hidden', tab !== 'history');
 
-      if (tab === 'history') loadHistory();
+      if (tab === 'history') {
+        if (isCameraOn) stopCamera('Câmera pausada no histórico.');
+        loadHistory();
+      } else if (tab === 'scan') {
+        if (userDesiredCameraOn && !isCameraOn) {
+          if (videoDevices.length > 0 && videoDevices[currentCamIndex]) {
+            startCameraByDeviceId(videoDevices[currentCamIndex].deviceId);
+          } else {
+            initCamerasAndStart();
+          }
+        }
+      }
     }
 
     function loadHistory() {
@@ -678,7 +753,6 @@
     }
 
     function printHistoryPDF() {
-      // Abre todos os blocos de texto extraído antes de gerar o PDF
       const detailsList = document.querySelectorAll('#historyList details');
       detailsList.forEach(d => d.setAttribute('open', 'true'));
 
@@ -694,7 +768,7 @@
       req.onsuccess = () => loadHistory();
     }
 
-    // Inicialização direta sem login
+    // Inicialização direta
     window.onload = async () => {
       await initDB();
       initCamerasAndStart();
