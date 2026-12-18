@@ -47,14 +47,6 @@
     }
 
     h2, h3 { margin-top: 0; }
-    input {
-      width: 100%;
-      padding: 12px;
-      margin: 8px 0 14px;
-      border: 1px solid var(--border);
-      border-radius: 8px;
-      font-size: 1rem;
-    }
 
     button {
       width: 100%;
@@ -63,7 +55,7 @@
       border-radius: 8px;
       background: var(--primary);
       color: white;
-      font-size: 1rem;
+      font-size: 0.95rem;
       font-weight: 600;
       cursor: pointer;
       transition: 0.2s;
@@ -71,24 +63,43 @@
     button:active { transform: scale(0.98); }
     button:disabled { background: var(--muted); cursor: not-allowed; }
     button.secondary { background: #e2e8f0; color: var(--text); margin-top: 8px; }
+    button.outline { background: transparent; border: 1px solid var(--primary); color: var(--primary); padding: 8px 10px; font-size: 0.85rem; }
     button.danger { background: var(--danger); width: auto; padding: 6px 12px; font-size: 0.85rem; }
-    button.small { width: auto; padding: 8px 12px; font-size: 0.85rem; }
+    button.success { background: var(--success); width: auto; padding: 6px 12px; font-size: 0.85rem; }
+    button.small { width: auto; padding: 6px 12px; font-size: 0.8rem; }
 
     .hidden { display: none !important; }
 
     /* Câmera e Capturas */
+    .camera-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 8px;
+    }
+    .camera-header h3 { margin: 0; }
+    .camera-status {
+      font-size: 0.78rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+      display: block;
+    }
     .camera-box {
       position: relative;
       width: 100%;
-      background: #000;
+      background: #0f172a;
       border-radius: 10px;
       overflow: hidden;
       aspect-ratio: 4/3;
       margin-bottom: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
     }
     video { width: 100%; height: 100%; object-fit: cover; }
 
-    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
     .preview-slot {
       border: 2px dashed var(--border);
       border-radius: 8px;
@@ -134,39 +145,96 @@
     .tab-btn.active { background: var(--primary); color: white; }
 
     /* Histórico */
+    .history-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .history-header h3 { margin: 0; }
+    .history-actions { display: flex; gap: 6px; }
     .history-item {
       border-bottom: 1px solid var(--border);
-      padding: 12px 0;
+      padding: 14px 0;
     }
     .history-item:last-child { border-bottom: none; }
-    .history-thumbs { display: flex; gap: 8px; margin: 8px 0; }
-    .history-thumbs img { width: 60px; height: 60px; object-fit: cover; border-radius: 6px; border: 1px solid var(--border); }
+    .history-thumbs { display: flex; gap: 10px; margin: 8px 0; }
+    .history-thumbs img {
+      width: 90px;
+      height: 90px;
+      object-fit: cover;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
     .loader { text-align: center; font-weight: bold; color: var(--primary); padding: 12px; }
+    .print-only-title { display: none; }
+
+    /* ==========================================
+       ESTILOS EXCLUSIVOS PARA IMPRESSÃO / PDF
+       ========================================== */
+    @media print {
+      body {
+        background: #ffffff;
+        padding: 0;
+        color: #000000;
+      }
+      header, .tabs, .no-print, summary {
+        display: none !important;
+      }
+      .container {
+        max-width: 100%;
+        padding: 0;
+        margin: 0;
+      }
+      .card {
+        border: none;
+        box-shadow: none;
+        padding: 0;
+        margin: 0;
+      }
+      .print-only-title {
+        display: block;
+        font-size: 1.3rem;
+        font-weight: bold;
+        border-bottom: 2px solid #000;
+        padding-bottom: 8px;
+        margin-bottom: 16px;
+      }
+      .history-item {
+        break-inside: avoid;
+        page-break-inside: avoid;
+        border: 1px solid #cbd5e1;
+        border-radius: 8px;
+        padding: 12px;
+        margin-bottom: 14px;
+      }
+      .history-thumbs img {
+        width: 120px;
+        height: 120px;
+      }
+      .text-compare {
+        background: #ffffff;
+        border: 1px solid #cbd5e1;
+      }
+      .badge {
+        -webkit-print-color-adjust: exact;
+        print-color-adjust: exact;
+      }
+    }
   </style>
 </head>
 <body>
 
   <header>
     <h1>🏷️ Validador de Etiquetas</h1>
-    <button id="btnLogout" class="danger hidden" onclick="logout()">Sair</button>
   </header>
 
   <div class="container">
 
-    <!-- TELA DE LOGIN / CADASTRO -->
-    <section id="authSection" class="card">
-      <h2 id="authTitle">Entrar no Sistema</h2>
-      <label>Usuário</label>
-      <input type="text" id="username" placeholder="Digite seu usuário" autocomplete="username" />
-      <label>Senha</label>
-      <input type="password" id="password" placeholder="Digite sua senha" autocomplete="current-password" />
-      <button id="btnAuthAction" onclick="handleAuth()">Entrar</button>
-      <button class="secondary" id="btnToggleAuth" onclick="toggleAuthMode()">Não tem conta? Cadastre-se</button>
-      <p id="authMsg" style="color: var(--danger); font-size: 0.9rem; margin-top: 10px;"></p>
-    </section>
-
     <!-- APLICATIVO PRINCIPAL -->
-    <section id="appSection" class="hidden">
+    <section id="appSection">
       <div class="tabs">
         <button class="tab-btn active" id="tabScan" onclick="switchTab('scan')">📷 Nova Comparação</button>
         <button class="tab-btn" id="tabHistory" onclick="switchTab('history')">🗂️ Histórico</button>
@@ -175,18 +243,33 @@
       <!-- ABA: CÂMERA E COMPARAÇÃO -->
       <div id="viewScan">
         <div class="card">
-          <h3>1. Capturar Etiquetas</h3>
+          <div class="camera-header">
+            <h3>1. Capturar Etiquetas</h3>
+            <button id="btnSwitchCam" class="outline small" onclick="switchCamera()">🔄 Trocar Câmera</button>
+          </div>
+          <span id="cameraInfo" class="camera-status">Iniciando câmera...</span>
+
           <div class="camera-box">
-            <video id="video" autoplay playsinline></video>
+            <video id="video" autoplay playsinline muted></video>
           </div>
           <canvas id="canvas" class="hidden"></canvas>
 
+          <!-- Botões de captura pela câmera ao vivo -->
           <div class="grid-2">
-            <button onclick="capturePhoto(1)">📸 Foto Etiqueta 1 (Padrão)</button>
-            <button onclick="capturePhoto(2)">📸 Foto Etiqueta 2 (Atual)</button>
+            <button id="btnCap1" onclick="capturePhoto(1)">📸 Foto Etiqueta 1</button>
+            <button id="btnCap2" onclick="capturePhoto(2)">📸 Foto Etiqueta 2</button>
           </div>
 
+          <!-- Botões de fallback pela galeria -->
           <div class="grid-2">
+            <button class="outline" onclick="triggerGallery(1)">📁 Galeria 1 (Padrão)</button>
+            <button class="outline" onclick="triggerGallery(2)">📁 Galeria 2 (Atual)</button>
+          </div>
+          <input type="file" id="fileInput1" accept="image/*" class="hidden" onchange="handleGalleryUpload(event, 1)" />
+          <input type="file" id="fileInput2" accept="image/*" class="hidden" onchange="handleGalleryUpload(event, 2)" />
+
+          <!-- Pré-visualização das duas etiquetas -->
+          <div class="grid-2" style="margin-top: 12px;">
             <div class="preview-slot">
               <img id="img1" src="" alt="" class="hidden" />
               <span id="lbl1">Etiqueta 1 vazia</span>
@@ -225,9 +308,13 @@
       <!-- ABA: HISTÓRICO -->
       <div id="viewHistory" class="hidden">
         <div class="card">
-          <div style="display:flex; justify-content:space-between; align-items:center;">
+          <div class="print-only-title">Relatório de Comparação de Etiquetas</div>
+          <div class="history-header no-print">
             <h3>Histórico de Comparações</h3>
-            <button class="danger" onclick="clearUserHistory()">Limpar Tudo</button>
+            <div class="history-actions">
+              <button id="btnPrintPdf" class="success" onclick="printHistoryPDF()">🖨️ Imprimir / PDF</button>
+              <button class="danger" onclick="clearHistory()">Limpar Tudo</button>
+            </div>
           </div>
           <div id="historyList"></div>
         </div>
@@ -240,7 +327,7 @@
     // ==========================================
     // 1. BANCO DE DADOS LOCAL (IndexedDB)
     // ==========================================
-    const DB_NAME = 'EtiquetasDB';
+    const DB_NAME = 'EtiquetasDB_Publico';
     const DB_VERSION = 1;
     let db;
 
@@ -249,12 +336,8 @@
         const request = indexedDB.open(DB_NAME, DB_VERSION);
         request.onupgradeneeded = (e) => {
           const database = e.target.result;
-          if (!database.objectStoreNames.contains('users')) {
-            database.createObjectStore('users', { keyPath: 'username' });
-          }
           if (!database.objectStoreNames.contains('history')) {
-            const store = database.createObjectStore('history', { keyPath: 'id', autoIncrement: true });
-            store.createIndex('username', 'username', { unique: false });
+            database.createObjectStore('history', { keyPath: 'id', autoIncrement: true });
           }
         };
         request.onsuccess = (e) => { db = e.target.result; resolve(db); };
@@ -263,133 +346,177 @@
     }
 
     // ==========================================
-    // 2. AUTENTICAÇÃO E CRIPTOGRAFIA DE SENHA
-    // ==========================================
-    let isRegisterMode = false;
-    let currentUser = null;
-
-    async function hashPassword(password) {
-      const encoder = new TextEncoder();
-      const data = encoder.encode(password);
-      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
-      return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
-    }
-
-    function toggleAuthMode() {
-      isRegisterMode = !isRegisterMode;
-      document.getElementById('authTitle').innerText = isRegisterMode ? 'Criar Nova Conta' : 'Entrar no Sistema';
-      document.getElementById('btnAuthAction').innerText = isRegisterMode ? 'Cadastrar' : 'Entrar';
-      document.getElementById('btnToggleAuth').innerText = isRegisterMode ? 'Já tem conta? Faça login' : 'Não tem conta? Cadastre-se';
-      document.getElementById('authMsg').innerText = '';
-    }
-
-    async function handleAuth() {
-      const username = document.getElementById('username').value.trim().toLowerCase();
-      const password = document.getElementById('password').value;
-      const msg = document.getElementById('authMsg');
-
-      if (!username || !password) {
-        msg.innerText = 'Preencha usuário e senha.';
-        return;
-      }
-
-      const passwordHash = await hashPassword(password);
-      const tx = db.transaction('users', 'readwrite');
-      const store = tx.objectStore('users');
-
-      const getReq = store.get(username);
-      getReq.onsuccess = () => {
-        const existingUser = getReq.result;
-
-        if (isRegisterMode) {
-          if (existingUser) {
-            msg.innerText = 'Este usuário já existe.';
-          } else {
-            store.add({ username, passwordHash, createdAt: new Date().toISOString() });
-            loginSuccess(username);
-          }
-        } else {
-          if (!existingUser || existingUser.passwordHash !== passwordHash) {
-            msg.innerText = 'Usuário ou senha incorretos.';
-          } else {
-            loginSuccess(username);
-          }
-        }
-      };
-    }
-
-    function loginSuccess(username) {
-      currentUser = username;
-      sessionStorage.setItem('loggedUser', username);
-      document.getElementById('authSection').classList.add('hidden');
-      document.getElementById('appSection').classList.remove('hidden');
-      document.getElementById('btnLogout').classList.remove('hidden');
-      startCamera();
-    }
-
-    function logout() {
-      currentUser = null;
-      sessionStorage.removeItem('loggedUser');
-      stopCamera();
-      document.getElementById('appSection').classList.add('hidden');
-      document.getElementById('btnLogout').classList.add('hidden');
-      document.getElementById('authSection').classList.remove('hidden');
-      document.getElementById('password').value = '';
-    }
-
-    // ==========================================
-    // 3. CÂMERA DO CELULAR
+    // 2. CÂMERA (MULTI-LENTE) E GALERIA
     // ==========================================
     let stream = null;
+    let videoDevices = [];
+    let currentCamIndex = 0;
     let photo1Data = null;
     let photo2Data = null;
-
-    async function startCamera() {
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: 'environment', width: { ideal: 1280 }, height: { ideal: 960 } },
-          audio: false
-        });
-        document.getElementById('video').srcObject = stream;
-      } catch (err) {
-        alert('Erro ao acessar a câmera. Verifique se está usando HTTPS ou localhost e concedeu permissão.');
-      }
-    }
 
     function stopCamera() {
       if (stream) {
         stream.getTracks().forEach(track => track.stop());
+        stream = null;
       }
+    }
+
+    async function initCamerasAndStart() {
+      const infoEl = document.getElementById('cameraInfo');
+
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        infoEl.innerText = '⚠️ Câmera indisponível (use HTTPS ou envie fotos pela galeria abaixo).';
+        document.getElementById('btnSwitchCam').disabled = true;
+        return;
+      }
+
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false
+        });
+
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        videoDevices = devices.filter(d => d.kind === 'videoinput');
+
+        const activeTrack = stream.getVideoTracks()[0];
+        const activeDeviceId = activeTrack.getSettings().deviceId;
+        const foundIndex = videoDevices.findIndex(d => d.deviceId === activeDeviceId);
+        currentCamIndex = foundIndex >= 0 ? foundIndex : 0;
+
+        attachStreamToVideo(stream, activeTrack.label);
+      } catch (err) {
+        try {
+          const devices = await navigator.mediaDevices.enumerateDevices();
+          videoDevices = devices.filter(d => d.kind === 'videoinput');
+          if (!videoDevices.length) throw new Error('Nenhuma câmera detectada.');
+
+          currentCamIndex = videoDevices.length - 1;
+          await startCameraByDeviceId(videoDevices[currentCamIndex].deviceId);
+        } catch (fallbackErr) {
+          infoEl.innerText = `⚠️ Câmera bloqueada ou indisponível (${fallbackErr.name}). Use os botões da Galeria abaixo.`;
+          document.getElementById('btnSwitchCam').disabled = true;
+        }
+      }
+    }
+
+    async function startCameraByDeviceId(deviceId) {
+      stopCamera();
+      const infoEl = document.getElementById('cameraInfo');
+      infoEl.innerText = 'Alternando lente...';
+
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: { deviceId: { exact: deviceId } },
+          audio: false
+        });
+        const activeTrack = stream.getVideoTracks()[0];
+        attachStreamToVideo(stream, activeTrack.label);
+      } catch (err) {
+        infoEl.innerText = `Erro ao abrir esta lente (${err.name}). Tente trocar novamente ou use a Galeria.`;
+      }
+    }
+
+    function attachStreamToVideo(mediaStream, label) {
+      const video = document.getElementById('video');
+      const infoEl = document.getElementById('cameraInfo');
+      video.srcObject = mediaStream;
+      video.onloadedmetadata = () => {
+        video.play().catch(() => {});
+      };
+
+      const total = videoDevices.length || 1;
+      const camName = label || `Câmera ${currentCamIndex + 1}`;
+      infoEl.innerText = `Ativa (${currentCamIndex + 1}/${total}): ${camName}`;
+      document.getElementById('btnSwitchCam').disabled = total <= 1;
+    }
+
+    async function switchCamera() {
+      if (videoDevices.length <= 1) {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        videoDevices = devices.filter(d => d.kind === 'videoinput');
+      }
+      if (videoDevices.length <= 1) {
+        alert('Apenas uma câmera foi detectada neste navegador.');
+        return;
+      }
+      currentCamIndex = (currentCamIndex + 1) % videoDevices.length;
+      await startCameraByDeviceId(videoDevices[currentCamIndex].deviceId);
+    }
+
+    function setSlotImage(slot, dataUrl, sourceLabel) {
+      if (slot === 1) {
+        photo1Data = dataUrl;
+        const img = document.getElementById('img1');
+        img.src = dataUrl;
+        img.classList.remove('hidden');
+        document.getElementById('lbl1').innerText = `Etiqueta 1 (${sourceLabel})`;
+      } else {
+        photo2Data = dataUrl;
+        const img = document.getElementById('img2');
+        img.src = dataUrl;
+        img.classList.remove('hidden');
+        document.getElementById('lbl2').innerText = `Etiqueta 2 (${sourceLabel})`;
+      }
+      document.getElementById('btnCompare').disabled = !(photo1Data && photo2Data);
     }
 
     function capturePhoto(slot) {
       const video = document.getElementById('video');
       const canvas = document.getElementById('canvas');
-      if (!video.videoWidth) return;
+      if (!video.videoWidth) {
+        alert('A câmera ainda não está ativa. Aguarde ou use o botão Galeria.');
+        return;
+      }
 
       canvas.width = video.videoWidth;
       canvas.height = video.videoHeight;
       const ctx = canvas.getContext('2d');
       ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
 
-      // Comprime em JPEG (qualidade 0.8) para economizar espaço no IndexedDB
-      const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+      const dataUrl = canvas.toDataURL('image/jpeg', 0.85);
+      setSlotImage(slot, dataUrl, 'Câmera');
+    }
 
-      if (slot === 1) {
-        photo1Data = dataUrl;
-        const img = document.getElementById('img1');
-        img.src = dataUrl;
-        img.classList.remove('hidden');
-        document.getElementById('lbl1').innerText = 'Etiqueta 1 OK';
-      } else {
-        photo2Data = dataUrl;
-        const img = document.getElementById('img2');
-        img.src = dataUrl;
-        img.classList.remove('hidden');
-        document.getElementById('lbl2').innerText = 'Etiqueta 2 OK';
-      }
+    function triggerGallery(slot) {
+      document.getElementById(`fileInput${slot}`).click();
+    }
 
-      document.getElementById('btnCompare').disabled = !(photo1Data && photo2Data);
+    function handleGalleryUpload(event, slot) {
+      const file = event.target.files[0];
+      if (!file) return;
+
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.getElementById('canvas');
+          const MAX_DIM = 1400;
+          let width = img.width;
+          let height = img.height;
+
+          if (width > MAX_DIM || height > MAX_DIM) {
+            if (width > height) {
+              height = Math.round((height * MAX_DIM) / width);
+              width = MAX_DIM;
+            } else {
+              width = Math.round((width * MAX_DIM) / height);
+              height = MAX_DIM;
+            }
+          }
+
+          canvas.width = width;
+          canvas.height = height;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, width, height);
+
+          const resizedDataUrl = canvas.toDataURL('image/jpeg', 0.85);
+          setSlotImage(slot, resizedDataUrl, 'Galeria');
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+      event.target.value = '';
     }
 
     function resetCapture() {
@@ -404,18 +531,17 @@
     }
 
     // ==========================================
-    // 4. OCR E COMPARAÇÃO DE TEXTO
+    // 3. OCR E COMPARAÇÃO DE TEXTO
     // ==========================================
     function normalizeText(str) {
       return str
         .toLowerCase()
-        .normalize('NFD').replace(/[\u0300-\u036f]/g, '') // Remove acentos
-        .replace(/[^a-z0-9\s]/g, ' ') // Remove pontuação
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9\s]/g, ' ')
         .replace(/\s+/g, ' ')
         .trim();
     }
 
-    // Distância de Levenshtein para calcular % de similaridade
     function calculateSimilarity(s1, s2) {
       const a = normalizeText(s1);
       const b = normalizeText(s2);
@@ -446,7 +572,6 @@
       document.getElementById('btnCompare').disabled = true;
 
       try {
-        // Executa OCR em português nas duas imagens
         const [res1, res2] = await Promise.all([
           Tesseract.recognize(photo1Data, 'por'),
           Tesseract.recognize(photo2Data, 'por')
@@ -456,7 +581,6 @@
         const text2 = res2.data.text.trim() || '(Nenhum texto detectado)';
         const similarity = calculateSimilarity(text1, text2);
 
-        // Exibe resultado na tela
         const badge = document.getElementById('similarityBadge');
         const summary = document.getElementById('resultSummary');
 
@@ -474,9 +598,7 @@
         document.getElementById('outText2').innerText = text2;
         document.getElementById('resultCard').classList.remove('hidden');
 
-        // Salva no IndexedDB
         saveToHistory({
-          username: currentUser,
           date: new Date().toLocaleString('pt-BR'),
           similarity,
           text1,
@@ -494,8 +616,14 @@
     }
 
     // ==========================================
-    // 5. GERENCIAMENTO DE HISTÓRICO
+    // 4. GERENCIAMENTO DE HISTÓRICO E PDF
     // ==========================================
+    function escapeHTML(str) {
+      return str.replace(/[&<>"']/g, tag => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[tag]));
+    }
+
     function saveToHistory(record) {
       const tx = db.transaction('history', 'readwrite');
       tx.objectStore('history').add(record);
@@ -515,11 +643,13 @@
       listEl.innerHTML = '<p>Carregando...</p>';
 
       const tx = db.transaction('history', 'readonly');
-      const index = tx.objectStore('history').index('username');
-      const req = index.getAll(currentUser);
+      const req = tx.objectStore('history').getAll();
 
       req.onsuccess = () => {
-        const items = req.result.reverse(); // Mais recentes primeiro
+        const items = req.result.reverse();
+        const btnPdf = document.getElementById('btnPrintPdf');
+        btnPdf.disabled = items.length === 0;
+
         if (!items.length) {
           listEl.innerHTML = '<p style="color:var(--muted)">Nenhuma comparação salva ainda.</p>';
           return;
@@ -528,7 +658,7 @@
         listEl.innerHTML = items.map(item => `
           <div class="history-item">
             <div style="display:flex; justify-content:space-between; align-items:center;">
-              <small style="color:var(--muted)">${item.date}</small>
+              <small style="color:var(--muted)">${escapeHTML(item.date)}</small>
               <span class="badge ${item.similarity >= 85 ? 'match' : 'diff'}" style="margin:0; padding:3px 8px; font-size:0.75rem;">
                 ${item.similarity}% similar
               </span>
@@ -537,39 +667,37 @@
               <img src="${item.photo1}" alt="Etiqueta 1" />
               <img src="${item.photo2}" alt="Etiqueta 2" />
             </div>
-            <details>
+            <details class="history-details">
               <summary style="font-size:0.85rem; cursor:pointer; color:var(--primary);">Ver textos extraídos</summary>
-              <div class="text-compare"><strong>Etiqueta 1:</strong>\n${item.text1}</div>
-              <div class="text-compare"><strong>Etiqueta 2:</strong>\n${item.text2}</div>
+              <div class="text-compare"><strong>Etiqueta 1 (Padrão):</strong>\n${escapeHTML(item.text1)}</div>
+              <div class="text-compare"><strong>Etiqueta 2 (Atual):</strong>\n${escapeHTML(item.text2)}</div>
             </details>
           </div>
         `).join('');
       };
     }
 
-    function clearUserHistory() {
-      if (!confirm('Deseja apagar todo o seu histórico?')) return;
-      const tx = db.transaction('history', 'readwrite');
-      const store = tx.objectStore('history');
-      const index = store.index('username');
-      const req = index.openCursor(IDBKeyRange.only(currentUser));
+    function printHistoryPDF() {
+      // Abre todos os blocos de texto extraído antes de gerar o PDF
+      const detailsList = document.querySelectorAll('#historyList details');
+      detailsList.forEach(d => d.setAttribute('open', 'true'));
 
-      req.onsuccess = (e) => {
-        const cursor = e.target.result;
-        if (cursor) {
-          store.delete(cursor.primaryKey);
-          cursor.continue();
-        } else {
-          loadHistory();
-        }
-      };
+      setTimeout(() => {
+        window.print();
+      }, 100);
     }
 
-    // Inicialização
+    function clearHistory() {
+      if (!confirm('Deseja apagar todo o histórico?')) return;
+      const tx = db.transaction('history', 'readwrite');
+      const req = tx.objectStore('history').clear();
+      req.onsuccess = () => loadHistory();
+    }
+
+    // Inicialização direta sem login
     window.onload = async () => {
       await initDB();
-      const savedUser = sessionStorage.getItem('loggedUser');
-      if (savedUser) loginSuccess(savedUser);
+      initCamerasAndStart();
     };
   </script>
 </body>
