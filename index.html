@@ -651,4 +651,175 @@
       if (!a.length && !b.length) return 100;
       if (!a.length || !b.length) return 0;
 
-      const matrix = Array.from({ length: a.length + 1 }, (_, i) => [i
+      const matrix = Array.from({ length: a.length + 1 }, (_, i) => [i]);
+      for (let j = 0; j <= b.length; j++) matrix[0][j] = j;
+
+      for (let i = 1; i <= a.length; i++) {
+        for (let j = 1; j <= b.length; j++) {
+          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
+          matrix[i][j] = Math.min(
+            matrix[i - 1][j] + 1,
+            matrix[i][j - 1] + 1,
+            matrix[i - 1][j - 1] + cost
+          );
+        }
+      }
+      const distance = matrix[a.length][b.length];
+      const maxLen = Math.max(a.length, b.length);
+      return Math.round(((maxLen - distance) / maxLen) * 100);
+    }
+
+    async function compareLabels() {
+      document.getElementById('loadingBox').classList.remove('hidden');
+      document.getElementById('resultCard').classList.add('hidden');
+      document.getElementById('btnCompare').disabled = true;
+
+      try {
+        const [proc1, proc2] = await Promise.all([
+          preprocessForOCR(photo1Data),
+          preprocessForOCR(photo2Data)
+        ]);
+
+        const [res1, res2] = await Promise.all([
+          Tesseract.recognize(proc1, 'por'),
+          Tesseract.recognize(proc2, 'por')
+        ]);
+
+        const text1 = res1.data.text.trim() || '(Nenhum texto detectado)';
+        const text2 = res2.data.text.trim() || '(Nenhum texto detectado)';
+        const similarity = calculateSimilarity(text1, text2);
+
+        const badge = document.getElementById('similarityBadge');
+        const summary = document.getElementById('resultSummary');
+
+        if (similarity >= 85) {
+          badge.className = 'badge match';
+          badge.innerText = `✅ Compatível (${similarity}% de similaridade)`;
+          summary.innerText = 'As descrições das etiquetas correspondem (pequenas variações de leitura OCR são normais).';
+        } else {
+          badge.className = 'badge diff';
+          badge.innerText = `⚠️ Divergente (${similarity}% de similaridade)`;
+          summary.innerText = 'Foram encontradas diferenças significativas entre as duas etiquetas.';
+        }
+
+        document.getElementById('outText1').innerText = text1;
+        document.getElementById('outText2').innerText = text2;
+        document.getElementById('resultCard').classList.remove('hidden');
+
+        // Salva resultados, textos e imagens no histórico local
+        saveToHistory({
+          date: new Date().toLocaleString('pt-BR'),
+          similarity,
+          text1,
+          text2,
+          photo1: photo1Data,
+          photo2: photo2Data
+        });
+
+      } catch (err) {
+        alert('Erro ao processar OCR: ' + err.message);
+      } finally {
+        document.getElementById('loadingBox').classList.add('hidden');
+        document.getElementById('btnCompare').disabled = false;
+      }
+    }
+
+    // ==========================================
+    // 4. GERENCIAMENTO DE HISTÓRICO E PDF
+    // ==========================================
+    function escapeHTML(str) {
+      return str.replace(/[&<>"']/g, tag => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[tag]));
+    }
+
+    function saveToHistory(record) {
+      const tx = db.transaction('history', 'readwrite');
+      tx.objectStore('history').add(record);
+    }
+
+    function switchTab(tab) {
+      document.getElementById('tabScan').classList.toggle('active', tab === 'scan');
+      document.getElementById('tabHistory').classList.toggle('active', tab === 'history');
+      document.getElementById('viewScan').classList.toggle('hidden', tab !== 'scan');
+      document.getElementById('viewHistory').classList.toggle('hidden', tab !== 'history');
+
+      if (tab === 'history') {
+        if (isCameraOn) stopCamera('Câmera pausada no histórico.');
+        loadHistory();
+      } else if (tab === 'scan') {
+        if (userDesiredCameraOn && !isCameraOn) {
+          if (videoDevices.length > 0 && videoDevices[currentCamIndex]) {
+            startCameraByDeviceId(videoDevices[currentCamIndex].deviceId);
+          } else {
+            initCamerasAndStart();
+          }
+        }
+      }
+    }
+
+    function loadHistory() {
+      const listEl = document.getElementById('historyList');
+      listEl.innerHTML = '<p>Carregando...</p>';
+
+      const tx = db.transaction('history', 'readonly');
+      const req = tx.objectStore('history').getAll();
+
+      req.onsuccess = () => {
+        const items = req.result.reverse();
+        const btnPdf = document.getElementById('btnPrintPdf');
+        btnPdf.disabled = items.length === 0;
+
+        if (!items.length) {
+          listEl.innerHTML = '<p style="color:var(--muted)">Nenhuma comparação salva ainda.</p>';
+          return;
+        }
+
+        listEl.innerHTML = items.map(item => `
+          <div class="history-item">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <small style="color:var(--muted)">${escapeHTML(item.date)}</small>
+              <span class="badge ${item.similarity >= 85 ? 'match' : 'diff'}" style="margin:0; padding:3px 8px; font-size:0.75rem;">
+                ${item.similarity >= 85 ? '✅' : '⚠️'} ${item.similarity}% similar
+              </span>
+            </div>
+            ${item.photo1 && item.photo2 ? `
+              <div class="history-thumbs">
+                <img src="${item.photo1}" alt="Etiqueta 1" />
+                <img src="${item.photo2}" alt="Etiqueta 2" />
+              </div>
+            ` : ''}
+            <details class="history-details">
+              <summary style="font-size:0.85rem; cursor:pointer; color:var(--primary);">Ver textos extraídos</summary>
+              <div class="text-compare"><strong>Etiqueta 1 (Padrão):</strong>\n${escapeHTML(item.text1)}</div>
+              <div class="text-compare"><strong>Etiqueta 2 (Atual):</strong>\n${escapeHTML(item.text2)}</div>
+            </details>
+          </div>
+        `).join('');
+      };
+    }
+
+    function printHistoryPDF() {
+      const detailsList = document.querySelectorAll('#historyList details');
+      detailsList.forEach(d => d.setAttribute('open', 'true'));
+
+      setTimeout(() => {
+        window.print();
+      }, 100);
+    }
+
+    function clearHistory() {
+      if (!confirm('Deseja apagar todo o histórico?')) return;
+      const tx = db.transaction('history', 'readwrite');
+      const req = tx.objectStore('history').clear();
+      req.onsuccess = () => loadHistory();
+    }
+
+    // Inicialização direta
+    window.onload = async () => {
+      await initDB();
+      initCamerasAndStart();
+    };
+  </script>
+</body>
+</html>
