@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -129,6 +129,7 @@
       border-radius: 6px;
       display: block;
       margin-bottom: 6px;
+      cursor: zoom-in;
     }
     .preview-slot span { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
 
@@ -190,9 +191,93 @@
       background: #f8fafc;
       border-radius: 6px;
       border: 1px solid var(--border);
+      cursor: zoom-in;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .history-thumbs img:hover {
+      box-shadow: 0 2px 8px rgba(37, 99, 235, 0.25);
+    }
+    .zoom-hint {
+      font-size: 0.74rem;
+      color: var(--muted);
+      margin-bottom: 8px;
+      display: block;
     }
     .loader { text-align: center; font-weight: bold; color: var(--primary); padding: 12px; }
     .print-only-title { display: none; }
+
+    /* ==========================================
+       MODAL DE ZOOM EM TELA CHEIA
+       ========================================== */
+    .zoom-modal {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.94);
+      z-index: 1000;
+      display: flex;
+      flex-direction: column;
+    }
+    .zoom-toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 12px 16px;
+      background: rgba(15, 23, 42, 0.95);
+      color: #ffffff;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+      gap: 10px;
+    }
+    .zoom-title {
+      font-size: 0.9rem;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .zoom-toolbar-actions {
+      display: flex;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+    .zoom-btn {
+      width: auto;
+      padding: 6px 12px;
+      font-size: 0.82rem;
+      border-radius: 6px;
+      background: rgba(255, 255, 255, 0.16);
+      color: #ffffff;
+    }
+    .zoom-btn.close {
+      background: var(--danger);
+    }
+    .zoom-stage {
+      flex: 1;
+      overflow: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      -webkit-overflow-scrolling: touch;
+    }
+    .zoom-stage.zoomed {
+      align-items: flex-start;
+      justify-content: flex-start;
+    }
+    .zoom-stage img {
+      max-width: 100%;
+      max-height: 100%;
+      object-fit: contain;
+      border-radius: 8px;
+      background: #ffffff;
+      cursor: zoom-in;
+      transition: width 0.2s ease;
+    }
+    .zoom-stage.zoomed img {
+      max-width: none;
+      max-height: none;
+      width: 180%;
+      cursor: zoom-out;
+    }
 
     /* ==========================================
        ESTILOS EXCLUSIVOS PARA IMPRESSÃO / PDF
@@ -203,7 +288,7 @@
         padding: 0;
         color: #000000;
       }
-      header, .tabs, .no-print, summary {
+      header, .tabs, .no-print, summary, .zoom-modal, .zoom-hint {
         display: none !important;
       }
       .container {
@@ -301,11 +386,11 @@
           <!-- Pré-visualização das duas etiquetas -->
           <div class="grid-2" style="margin-top: 12px;">
             <div class="preview-slot">
-              <img id="img1" src="" alt="" class="hidden" />
+              <img id="img1" src="" alt="" class="hidden" onclick="openZoomModal(this.src, 'Etiqueta 1 (Padrão)')" />
               <span id="lbl1">Etiqueta 1 vazia</span>
             </div>
             <div class="preview-slot">
-              <img id="img2" src="" alt="" class="hidden" />
+              <img id="img2" src="" alt="" class="hidden" onclick="openZoomModal(this.src, 'Etiqueta 2 (Atual)')" />
               <span id="lbl2">Etiqueta 2 vazia</span>
             </div>
           </div>
@@ -346,11 +431,26 @@
               <button class="danger" onclick="clearHistory()">Limpar Tudo</button>
             </div>
           </div>
+          <span class="zoom-hint no-print">💡 Toque em qualquer etiqueta para ampliar em tela cheia.</span>
           <div id="historyList"></div>
         </div>
       </div>
     </section>
 
+  </div>
+
+  <!-- MODAL DE ZOOM EM TELA CHEIA -->
+  <div id="imageZoomModal" class="zoom-modal hidden" onclick="handleModalBackdropClick(event)">
+    <div class="zoom-toolbar">
+      <span id="zoomModalTitle" class="zoom-title">Visualização da Etiqueta</span>
+      <div class="zoom-toolbar-actions">
+        <button id="btnToggleZoomLevel" class="zoom-btn" onclick="toggleZoomLevel()">🔍 Ampliar 2x</button>
+        <button class="zoom-btn close" onclick="closeZoomModal()">✕ Fechar</button>
+      </div>
+    </div>
+    <div id="zoomStage" class="zoom-stage" onclick="handleModalBackdropClick(event)">
+      <img id="zoomModalImg" src="" alt="Etiqueta ampliada" onclick="toggleZoomLevel()" />
+    </div>
   </div>
 
   <script>
@@ -737,7 +837,54 @@
     }
 
     // ==========================================
-    // 4. GERENCIAMENTO DE HISTÓRICO E PDF
+    // 4. MODAL DE ZOOM EM TELA CHEIA
+    // ==========================================
+    function openZoomModal(src, title) {
+      if (!src) return;
+      const modal = document.getElementById('imageZoomModal');
+      const img = document.getElementById('zoomModalImg');
+      const titleEl = document.getElementById('zoomModalTitle');
+      const stage = document.getElementById('zoomStage');
+      const btnZoom = document.getElementById('btnToggleZoomLevel');
+
+      img.src = src;
+      titleEl.innerText = title || 'Visualização da Etiqueta';
+      stage.classList.remove('zoomed');
+      btnZoom.innerText = '🔍 Ampliar 2x';
+
+      modal.classList.remove('hidden');
+      document.body.style.overflow = 'hidden';
+    }
+
+    function toggleZoomLevel() {
+      const stage = document.getElementById('zoomStage');
+      const btnZoom = document.getElementById('btnToggleZoomLevel');
+      const isZoomed = stage.classList.toggle('zoomed');
+      btnZoom.innerText = isZoomed ? '🔎 Ajustar à Tela' : '🔍 Ampliar 2x';
+    }
+
+    function closeZoomModal() {
+      const modal = document.getElementById('imageZoomModal');
+      const img = document.getElementById('zoomModalImg');
+      modal.classList.add('hidden');
+      img.src = '';
+      document.body.style.overflow = '';
+    }
+
+    function handleModalBackdropClick(event) {
+      if (event.target.id === 'imageZoomModal' || event.target.id === 'zoomStage') {
+        closeZoomModal();
+      }
+    }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !document.getElementById('imageZoomModal').classList.contains('hidden')) {
+        closeZoomModal();
+      }
+    });
+
+    // ==========================================
+    // 5. GERENCIAMENTO DE HISTÓRICO E PDF
     // ==========================================
     function escapeHTML(str) {
       return str.replace(/[&<>"']/g, tag => ({
@@ -797,8 +944,8 @@
             </div>
             ${item.photo1 && item.photo2 ? `
               <div class="history-thumbs">
-                <img src="${item.photo1}" alt="Etiqueta 1 (Padrão)" />
-                <img src="${item.photo2}" alt="Etiqueta 2 (Atual)" />
+                <img src="${item.photo1}" alt="Etiqueta 1 (Padrão)" onclick="openZoomModal(this.src, 'Etiqueta 1 (Padrão) - ${escapeHTML(item.date)}')" />
+                <img src="${item.photo2}" alt="Etiqueta 2 (Atual)" onclick="openZoomModal(this.src, 'Etiqueta 2 (Atual) - ${escapeHTML(item.date)}')" />
               </div>
             ` : ''}
             <details class="history-details">
