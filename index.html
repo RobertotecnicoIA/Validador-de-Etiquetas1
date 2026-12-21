@@ -40,7 +40,7 @@
     }
     header h1 { margin: 0; font-size: 1.1rem; }
 
-    .container { max-width: 600px; margin: 0 auto; padding: 16px; }
+    .container { max-width: 720px; margin: 0 auto; padding: 16px; }
     .card {
       background: var(--card);
       border-radius: 12px;
@@ -133,7 +133,7 @@
     }
     .preview-slot span { font-size: 0.8rem; color: var(--muted); font-weight: 600; }
 
-    /* Resultados */
+    /* Resultados e Comparação Lado a Lado */
     .badge {
       display: inline-block;
       padding: 6px 12px;
@@ -145,14 +145,62 @@
     .badge.match { background: #dcfce7; color: var(--success); }
     .badge.diff { background: #fee2e2; color: var(--danger); }
 
+    .diff-legend {
+      display: flex;
+      gap: 12px;
+      font-size: 0.78rem;
+      margin-bottom: 8px;
+      color: var(--muted);
+    }
+    .diff-legend span {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .side-by-side-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-top: 8px;
+    }
+    .compare-col {
+      min-width: 0;
+    }
+    .compare-col-title {
+      font-size: 0.8rem;
+      font-weight: 700;
+      color: var(--text);
+      margin-bottom: 4px;
+      display: block;
+    }
+
     .text-compare {
       background: #f8fafc;
       border: 1px solid var(--border);
       padding: 10px;
       border-radius: 8px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
       font-size: 0.85rem;
+      line-height: 1.55;
       white-space: pre-wrap;
-      margin-top: 6px;
+      word-break: break-word;
+      min-height: 60px;
+    }
+
+    .char-same {
+      background-color: #dcfce7;
+      color: #15803d;
+      border-radius: 2px;
+      padding: 0 1px;
+    }
+    .char-diff {
+      background-color: #fee2e2;
+      color: #b91c1c;
+      font-weight: 700;
+      border-radius: 2px;
+      padding: 0 1px;
+      text-decoration: underline;
     }
 
     /* Tabs */
@@ -184,7 +232,7 @@
     }
     .history-thumbs img {
       width: 48%;
-      max-width: 240px;
+      max-width: 280px;
       height: auto;
       max-height: 220px;
       object-fit: contain;
@@ -329,7 +377,7 @@
         background: #ffffff;
         border: 1px solid #cbd5e1;
       }
-      .badge {
+      .badge, .char-same, .char-diff {
         -webkit-print-color-adjust: exact;
         print-color-adjust: exact;
       }
@@ -395,27 +443,34 @@
             </div>
           </div>
 
-          <button id="btnCompare" onclick="compareLabels()" disabled>🔍 Comparar Descrições</button>
+          <button id="btnCompare" onclick="compareLabels()" disabled>🔍 Comparar Letras e Números</button>
           <button class="secondary" onclick="resetCapture()">Limpar Fotos</button>
         </div>
 
         <div id="loadingBox" class="card loader hidden">
-          ⏳ Lendo texto das etiquetas com OCR... Aguarde.
+          ⏳ Lendo apenas letras e números com OCR... Aguarde.
         </div>
 
-        <!-- RESULTADO DA COMPARAÇÃO -->
+        <!-- RESULTADO DA COMPARAÇÃO LADO A LADO -->
         <div id="resultCard" class="card hidden">
           <h3>Resultado da Análise</h3>
           <div id="similarityBadge" class="badge"></div>
-          <p id="resultSummary" style="font-size: 0.95rem;"></p>
+          <p id="resultSummary" style="font-size: 0.92rem; margin-top: 0;"></p>
 
-          <div>
-            <strong>Texto Etiqueta 1 (Padrão):</strong>
-            <div id="outText1" class="text-compare"></div>
+          <div class="diff-legend">
+            <span><mark class="char-same">ABC</mark> Caractere igual</span>
+            <span><mark class="char-diff">XYZ</mark> Caractere diferente</span>
           </div>
-          <div style="margin-top: 10px;">
-            <strong>Texto Etiqueta 2 (Atual):</strong>
-            <div id="outText2" class="text-compare"></div>
+
+          <div class="side-by-side-grid">
+            <div class="compare-col">
+              <span class="compare-col-title">Etiqueta 1 (Padrão)</span>
+              <div id="outText1" class="text-compare"></div>
+            </div>
+            <div class="compare-col">
+              <span class="compare-col-title">Etiqueta 2 (Atual)</span>
+              <div id="outText2" class="text-compare"></div>
+            </div>
           </div>
         </div>
       </div>
@@ -719,7 +774,7 @@
     }
 
     // ==========================================
-    // 3. PRÉ-PROCESSAMENTO, OCR E COMPARAÇÃO
+    // 3. PRÉ-PROCESSAMENTO, OCR (SOMENTE LETRAS/NÚMEROS) E DIFF CARACTERE A CARACTERE
     // ==========================================
     function preprocessForOCR(dataUrl) {
       return new Promise((resolve) => {
@@ -733,7 +788,7 @@
 
           const imgData = ctx.getImageData(0, 0, offCanvas.width, offCanvas.height);
           const data = imgData.data;
-          const contrast = 1.35; // Aumenta contraste para destacar letras
+          const contrast = 1.35;
 
           for (let i = 0; i < data.length; i += 4) {
             const gray = 0.299 * data[i] + 0.587 * data[i + 1] + 0.114 * data[i + 2];
@@ -748,37 +803,101 @@
       });
     }
 
-    function normalizeText(str) {
-      return str
-        .toLowerCase()
-        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
-        .replace(/[^a-z0-9\s]/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
+    // Mantém exclusivamente letras (com acentos) e números, descartando ruídos de código de barras / Data Matrix
+    function filterAlphanumericOnly(rawText) {
+      return rawText
+        .replace(/[^A-Za-zÀ-ÖØ-öø-ÿ0-9\s]/g, '')
+        .split('\n')
+        .map(line => line.replace(/[ \t]+/g, ' ').trim())
+        .filter(line => line.length > 0)
+        .join('\n');
     }
 
-    function calculateSimilarity(s1, s2) {
-      const a = normalizeText(s1);
-      const b = normalizeText(s2);
-      if (!a.length && !b.length) return 100;
-      if (!a.length || !b.length) return 0;
+    async function recognizeAlphanumericText(imageData) {
+      const worker = await Tesseract.createWorker('por');
+      try {
+        await worker.setParameters({
+          tessedit_char_whitelist: 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyzÀÁÂÃÄÅÇÈÉÊËÌÍÎÏÑÒÓÔÕÖÙÚÛÜÝàáâãäåçèéêëìíîïñòóôõöùúûüý0123456789 \n',
+          tessedit_pageseg_mode: Tesseract.PSM.AUTO
+        });
+        const { data } = await worker.recognize(imageData);
+        return filterAlphanumericOnly(data.text || '');
+      } finally {
+        await worker.terminate();
+      }
+    }
 
-      const matrix = Array.from({ length: a.length + 1 }, (_, i) => [i]);
-      for (let j = 0; j <= b.length; j++) matrix[0][j] = j;
+    function escapeHTML(str) {
+      return str.replace(/[&<>"']/g, tag => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      }[tag]));
+    }
 
-      for (let i = 1; i <= a.length; i++) {
-        for (let j = 1; j <= b.length; j++) {
+    // Alinha e compara caractere por caractere: verde para iguais, vermelho para diferentes
+    function buildCharDiffHTML(str1, str2) {
+      const a = Array.from(str1 || '');
+      const b = Array.from(str2 || '');
+      const m = a.length;
+      const n = b.length;
+
+      if (m === 0 && n === 0) {
+        return { html1: '(Vazio)', html2: '(Vazio)', similarity: 100 };
+      }
+
+      const dp = Array.from({ length: m + 1 }, () => new Uint16Array(n + 1));
+      for (let i = 0; i <= m; i++) dp[i][0] = i;
+      for (let j = 0; j <= n; j++) dp[0][j] = j;
+
+      for (let i = 1; i <= m; i++) {
+        for (let j = 1; j <= n; j++) {
           const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-          matrix[i][j] = Math.min(
-            matrix[i - 1][j] + 1,
-            matrix[i][j - 1] + 1,
-            matrix[i - 1][j - 1] + cost
-          );
+          const del = dp[i - 1][j] + 1;
+          const ins = dp[i][j - 1] + 1;
+          const sub = dp[i - 1][j - 1] + cost;
+          dp[i][j] = del < ins ? (del < sub ? del : sub) : (ins < sub ? ins : sub);
         }
       }
-      const distance = matrix[a.length][b.length];
-      const maxLen = Math.max(a.length, b.length);
-      return Math.round(((maxLen - distance) / maxLen) * 100);
+
+      const distance = dp[m][n];
+      const maxLen = Math.max(m, n);
+      const similarity = maxLen === 0 ? 100 : Math.round(((maxLen - distance) / maxLen) * 100);
+
+      // Backtrack para montar o HTML colorido de cada lado
+      let i = m;
+      let j = n;
+      const tokens1 = [];
+      const tokens2 = [];
+
+      while (i > 0 || j > 0) {
+        if (i > 0 && j > 0 && a[i - 1] === b[j - 1]) {
+          const ch = a[i - 1];
+          const rendered = ch === '\n' ? '\n' : `<span class="char-same">${escapeHTML(ch)}</span>`;
+          tokens1.push(rendered);
+          tokens2.push(rendered);
+          i--;
+          j--;
+        } else if (i > 0 && j > 0 && dp[i][j] === dp[i - 1][j - 1] + 1) {
+          const ch1 = a[i - 1];
+          const ch2 = b[j - 1];
+          tokens1.push(ch1 === '\n' ? '\n' : `<span class="char-diff">${escapeHTML(ch1)}</span>`);
+          tokens2.push(ch2 === '\n' ? '\n' : `<span class="char-diff">${escapeHTML(ch2)}</span>`);
+          i--;
+          j--;
+        } else if (i > 0 && dp[i][j] === dp[i - 1][j] + 1) {
+          const ch1 = a[i - 1];
+          tokens1.push(ch1 === '\n' ? '\n' : `<span class="char-diff">${escapeHTML(ch1)}</span>`);
+          i--;
+        } else {
+          const ch2 = b[j - 1];
+          tokens2.push(ch2 === '\n' ? '\n' : `<span class="char-diff">${escapeHTML(ch2)}</span>`);
+          j--;
+        }
+      }
+
+      const html1 = tokens1.reverse().join('') || '<span class="char-diff">(Nenhum texto)</span>';
+      const html2 = tokens2.reverse().join('') || '<span class="char-diff">(Nenhum texto)</span>';
+
+      return { html1, html2, similarity };
     }
 
     async function compareLabels() {
@@ -792,14 +911,12 @@
           preprocessForOCR(photo2Data)
         ]);
 
-        const [res1, res2] = await Promise.all([
-          Tesseract.recognize(proc1, 'por'),
-          Tesseract.recognize(proc2, 'por')
+        const [text1, text2] = await Promise.all([
+          recognizeAlphanumericText(proc1),
+          recognizeAlphanumericText(proc2)
         ]);
 
-        const text1 = res1.data.text.trim() || '(Nenhum texto detectado)';
-        const text2 = res2.data.text.trim() || '(Nenhum texto detectado)';
-        const similarity = calculateSimilarity(text1, text2);
+        const { html1, html2, similarity } = buildCharDiffHTML(text1, text2);
 
         const badge = document.getElementById('similarityBadge');
         const summary = document.getElementById('resultSummary');
@@ -807,23 +924,22 @@
         if (similarity >= 85) {
           badge.className = 'badge match';
           badge.innerText = `✅ Compatível (${similarity}% de similaridade)`;
-          summary.innerText = 'As descrições das etiquetas correspondem (pequenas variações de leitura OCR são normais).';
+          summary.innerText = 'As letras e números das etiquetas correspondem. Confira abaixo o destaque caractere por caractere.';
         } else {
           badge.className = 'badge diff';
           badge.innerText = `⚠️ Divergente (${similarity}% de similaridade)`;
-          summary.innerText = 'Foram encontradas diferenças significativas entre as duas etiquetas.';
+          summary.innerText = 'Foram encontradas diferenças entre as etiquetas (caracteres em vermelho).';
         }
 
-        document.getElementById('outText1').innerText = text1;
-        document.getElementById('outText2').innerText = text2;
+        document.getElementById('outText1').innerHTML = html1;
+        document.getElementById('outText2').innerHTML = html2;
         document.getElementById('resultCard').classList.remove('hidden');
 
-        // Salva resultados, textos e imagens no histórico local
         saveToHistory({
           date: new Date().toLocaleString('pt-BR'),
           similarity,
-          text1,
-          text2,
+          text1: text1 || '(Nenhum texto detectado)',
+          text2: text2 || '(Nenhum texto detectado)',
           photo1: photo1Data,
           photo2: photo2Data
         });
@@ -886,12 +1002,6 @@
     // ==========================================
     // 5. GERENCIAMENTO DE HISTÓRICO E PDF
     // ==========================================
-    function escapeHTML(str) {
-      return str.replace(/[&<>"']/g, tag => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-      }[tag]));
-    }
-
     function saveToHistory(record) {
       const tx = db.transaction('history', 'readwrite');
       tx.objectStore('history').add(record);
@@ -934,27 +1044,41 @@
           return;
         }
 
-        listEl.innerHTML = items.map(item => `
-          <div class="history-item">
-            <div style="display:flex; justify-content:space-between; align-items:center;">
-              <small style="color:var(--muted)">${escapeHTML(item.date)}</small>
-              <span class="badge ${item.similarity >= 85 ? 'match' : 'diff'}" style="margin:0; padding:3px 8px; font-size:0.75rem;">
-                ${item.similarity >= 85 ? '✅' : '⚠️'} ${item.similarity}% similar
-              </span>
-            </div>
-            ${item.photo1 && item.photo2 ? `
-              <div class="history-thumbs">
-                <img src="${item.photo1}" alt="Etiqueta 1 (Padrão)" onclick="openZoomModal(this.src, 'Etiqueta 1 (Padrão) - ${escapeHTML(item.date)}')" />
-                <img src="${item.photo2}" alt="Etiqueta 2 (Atual)" onclick="openZoomModal(this.src, 'Etiqueta 2 (Atual) - ${escapeHTML(item.date)}')" />
+        listEl.innerHTML = items.map(item => {
+          const t1 = item.text1 === '(Nenhum texto detectado)' ? '' : item.text1;
+          const t2 = item.text2 === '(Nenhum texto detectado)' ? '' : item.text2;
+          const { html1, html2 } = buildCharDiffHTML(t1, t2);
+
+          return `
+            <div class="history-item">
+              <div style="display:flex; justify-content:space-between; align-items:center;">
+                <small style="color:var(--muted)">${escapeHTML(item.date)}</small>
+                <span class="badge ${item.similarity >= 85 ? 'match' : 'diff'}" style="margin:0; padding:3px 8px; font-size:0.75rem;">
+                  ${item.similarity >= 85 ? '✅' : '⚠️'} ${item.similarity}% similar
+                </span>
               </div>
-            ` : ''}
-            <details class="history-details">
-              <summary style="font-size:0.85rem; cursor:pointer; color:var(--primary);">Ver textos extraídos</summary>
-              <div class="text-compare"><strong>Etiqueta 1 (Padrão):</strong>\n${escapeHTML(item.text1)}</div>
-              <div class="text-compare"><strong>Etiqueta 2 (Atual):</strong>\n${escapeHTML(item.text2)}</div>
-            </details>
-          </div>
-        `).join('');
+              ${item.photo1 && item.photo2 ? `
+                <div class="history-thumbs">
+                  <img src="${item.photo1}" alt="Etiqueta 1 (Padrão)" onclick="openZoomModal(this.src, 'Etiqueta 1 (Padrão) - ${escapeHTML(item.date)}')" />
+                  <img src="${item.photo2}" alt="Etiqueta 2 (Atual)" onclick="openZoomModal(this.src, 'Etiqueta 2 (Atual) - ${escapeHTML(item.date)}')" />
+                </div>
+              ` : ''}
+              <details class="history-details">
+                <summary style="font-size:0.85rem; cursor:pointer; color:var(--primary);">Ver comparação caractere a caractere</summary>
+                <div class="side-by-side-grid" style="margin-top:8px;">
+                  <div class="compare-col">
+                    <span class="compare-col-title">Etiqueta 1 (Padrão)</span>
+                    <div class="text-compare">${html1}</div>
+                  </div>
+                  <div class="compare-col">
+                    <span class="compare-col-title">Etiqueta 2 (Atual)</span>
+                    <div class="text-compare">${html2}</div>
+                  </div>
+                </div>
+              </details>
+            </div>
+          `;
+        }).join('');
       };
     }
 
